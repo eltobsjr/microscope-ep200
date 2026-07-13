@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Microscópio Digital - EP200</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0f;
+            color: #e0e0e0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            width: 100%;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #1a1a2e;
+            background: #0d0d14;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo svg {
+            width: 32px;
+            height: 32px;
+            fill: #00d4ff;
+        }
+
+        .logo h1 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .logo span {
+            color: #00d4ff;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            background: #1a1a2e;
+            border: 1px solid #2a2a4e;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ff4444;
+        }
+
+        .status-dot.connected {
+            background: #00ff88;
+            box-shadow: 0 0 8px #00ff8888;
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 20px;
+            gap: 24px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .viewport-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            aspect-ratio: 4/3;
+            background: #111118;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #1a1a2e;
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .viewport-container video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+        }
+
+        .viewport-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            background: #111118;
+            z-index: 10;
+        }
+
+        .viewport-overlay.hidden {
+            display: none;
+        }
+
+        .viewport-overlay svg {
+            width: 64px;
+            height: 64px;
+            fill: #333;
+        }
+
+        .viewport-overlay p {
+            color: #555;
+            font-size: 0.95rem;
+        }
+
+        .crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 5;
+            opacity: 0.3;
+        }
+
+        .crosshair::before,
+        .crosshair::after {
+            content: '';
+            position: absolute;
+            background: #00d4ff;
+        }
+
+        .crosshair::before {
+            width: 1px;
+            height: 40px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .crosshair::after {
+            width: 40px;
+            height: 1px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        .btn-primary {
+            background: #00d4ff;
+            color: #000;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #00b8e6;
+            transform: translateY(-1px);
+        }
+
+        .btn-danger {
+            background: #ff4444;
+            color: #fff;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: #e63636;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: #1a1a2e;
+            color: #e0e0e0;
+            border: 1px solid #2a2a4e;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #2a2a4e;
+            transform: translateY(-1px);
+        }
+
+        .btn-success {
+            background: #00ff88;
+            color: #000;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background: #00e67a;
+            transform: translateY(-1px);
+        }
+
+        .options-bar {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+            max-width: 900px;
+            padding: 16px;
+            background: #111118;
+            border-radius: 10px;
+            border: 1px solid #1a1a2e;
+        }
+
+        .option-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .option-group label {
+            font-size: 0.8rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .option-group select {
+            background: #1a1a2e;
+            color: #e0e0e0;
+            border: 1px solid #2a2a4e;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+
+        .option-group select:focus {
+            outline: none;
+            border-color: #00d4ff;
+        }
+
+        .zoom-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .zoom-control input[type="range"] {
+            width: 100px;
+            accent-color: #00d4ff;
+        }
+
+        .zoom-control span {
+            font-size: 0.85rem;
+            color: #00d4ff;
+            min-width: 36px;
+            text-align: center;
+        }
+
+        .gallery {
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .gallery h3 {
+            font-size: 0.85rem;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+        }
+
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 8px;
+        }
+
+        .gallery-item {
+            position: relative;
+            aspect-ratio: 4/3;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #1a1a2e;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .gallery-item:hover {
+            border-color: #00d4ff;
+        }
+
+        .gallery-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .gallery-item .delete-btn {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 22px;
+            height: 22px;
+            background: rgba(255, 68, 68, 0.9);
+            border: none;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .gallery-item:hover .delete-btn {
+            opacity: 1;
+        }
+
+        .recording-indicator {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: rgba(255, 0, 0, 0.8);
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #fff;
+            z-index: 20;
+            display: none;
+        }
+
+        .recording-indicator.active {
+            display: flex;
+        }
+
+        .recording-indicator .blink {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #fff;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.2; }
+        }
+
+        .flash {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #fff;
+            opacity: 0;
+            z-index: 30;
+            pointer-events: none;
+        }
+
+        .flash.active {
+            animation: flashAnim 0.3s ease-out;
+        }
+
+        @keyframes flashAnim {
+            0% { opacity: 0.8; }
+            100% { opacity: 0; }
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal img {
+            max-width: 90%;
+            max-height: 90vh;
+            border-radius: 8px;
+        }
+
+        .modal .close-modal {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 32px;
+            cursor: pointer;
+        }
+
+        .modal .download-modal {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+        }
+
+        .timestamp {
+            position: absolute;
+            bottom: 12px;
+            right: 12px;
+            font-size: 0.7rem;
+            color: rgba(255, 255, 255, 0.5);
+            background: rgba(0, 0, 0, 0.5);
+            padding: 4px 8px;
+            border-radius: 4px;
+            z-index: 5;
+            display: none;
+        }
+
+        .timestamp.visible {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+            <h1>Microscópio <span>EP200</span></h1>
+        </div>
+        <div class="status-badge">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">Desconectado</span>
+        </div>
+    </header>
+
+    <main>
+        <div class="viewport-container">
+            <div class="viewport-overlay" id="viewportOverlay">
+                <svg viewBox="0 0 24 24"><path d="M12 15c1.66 0 2.99-1.34 2.99-3L15 6c0-1.66-1.34-3-3-3S9 4.34 9 6v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 15 6.7 12H5c0 3.41 2.72 6.23 6 6.72V22h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg>
+                <p>Clique em "Iniciar Câmera" para começar</p>
+            </div>
+            <video id="video" autoplay playsinline muted></video>
+            <canvas id="canvas" style="display:none;"></canvas>
+            <div class="crosshair"></div>
+            <div class="recording-indicator" id="recordingIndicator">
+                <div class="blink"></div>
+                <span>GRAVANDO</span>
+            </div>
+            <div class="flash" id="flash"></div>
+            <div class="timestamp" id="timestamp"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-success" id="btnStart" onclick="startCamera()">
+                <svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+                Iniciar Câmera
+            </button>
+            <button class="btn btn-primary" id="btnCapture" onclick="capturePhoto()" disabled>
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+                Capturar Foto
+            </button>
+            <button class="btn btn-danger" id="btnRecord" onclick="toggleRecording()" disabled>
+                <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                Gravar Vídeo
+            </button>
+            <button class="btn btn-secondary" id="btnStop" onclick="stopCamera()" disabled>
+                <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+                Parar
+            </button>
+        </div>
+
+        <div class="options-bar">
+            <div class="option-group">
+                <label>Câmera:</label>
+                <select id="cameraSelect" onchange="changeCamera()">
+                    <option value="">Carregando...</option>
+                </select>
+            </div>
+            <div class="option-group">
+                <label>Resolução:</label>
+                <select id="resolutionSelect" onchange="changeResolution()">
+                    <option value="640x480">640x480</option>
+                    <option value="1280x720">1280x720</option>
+                    <option value="1920x1080" selected>1920x1080</option>
+                    <option value="2560x1440">2560x1440</option>
+                    <option value="3840x2160">3840x2160</option>
+                </select>
+            </div>
+            <div class="option-group zoom-control">
+                <label>Zoom:</label>
+                <input type="range" id="zoomSlider" min="1" max="5" step="0.1" value="1" oninput="changeZoom(this.value)">
+                <span id="zoomValue">1.0x</span>
+            </div>
+            <div class="option-group">
+                <label>
+                    <input type="checkbox" id="timestampToggle" onchange="toggleTimestamp()">
+                    Timestamp
+                </label>
+            </div>
+        </div>
+
+        <div class="gallery" id="gallery">
+            <h3>Capturas</h3>
+            <div class="gallery-grid" id="galleryGrid"></div>
+        </div>
+    </main>
+
+    <div class="modal" id="imageModal">
+        <button class="close-modal" onclick="closeModal()">×</button>
+        <img id="modalImage" src="">
+        <button class="btn btn-primary download-modal" onclick="downloadModalImage()">Baixar</button>
+    </div>
+
+    <script>
+        let stream = null;
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let isRecording = false;
+        let photos = [];
+        let currentModalSrc = '';
+
+        async function enumerateCameras() {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const videoDevices = devices.filter(d => d.kind === 'videoinput');
+            const select = document.getElementById('cameraSelect');
+            select.innerHTML = '';
+
+            if (videoDevices.length === 0) {
+                select.innerHTML = '<option>Nenhuma câmera encontrada</option>';
+                return;
+            }
+
+            videoDevices.forEach((device, i) => {
+                const option = document.createElement('option');
+                option.value = device.deviceId;
+                option.text = device.label || `Câmera ${i + 1}`;
+                select.appendChild(option);
+            });
+        }
+
+        async function startCamera() {
+            try {
+                const deviceId = document.getElementById('cameraSelect').value;
+                const res = document.getElementById('resolutionSelect').value.split('x');
+                const constraints = {
+                    video: {
+                        width: { ideal: parseInt(res[0]) },
+                        height: { ideal: parseInt(res[1]) },
+                        frameRate: { ideal: 30 }
+                    },
+                    audio: false
+                };
+
+                if (deviceId) {
+                    constraints.video.deviceId = { exact: deviceId };
+                }
+
+                stream = await navigator.mediaDevices.getUserMedia(constraints);
+
+                const video = document.getElementById('video');
+                video.srcObject = stream;
+                await video.play();
+
+                document.getElementById('viewportOverlay').classList.add('hidden');
+                document.getElementById('btnStart').disabled = true;
+                document.getElementById('btnCapture').disabled = false;
+                document.getElementById('btnRecord').disabled = false;
+                document.getElementById('btnStop').disabled = false;
+                document.getElementById('statusDot').classList.add('connected');
+                document.getElementById('statusText').textContent = 'Conectado';
+
+                await enumerateCameras();
+            } catch (err) {
+                alert('Erro ao acessar câmera: ' + err.message);
+                console.error(err);
+            }
+        }
+
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(t => t.stop());
+                stream = null;
+            }
+            if (isRecording) {
+                stopRecording();
+            }
+
+            const video = document.getElementById('video');
+            video.srcObject = null;
+
+            document.getElementById('viewportOverlay').classList.remove('hidden');
+            document.getElementById('btnStart').disabled = false;
+            document.getElementById('btnCapture').disabled = true;
+            document.getElementById('btnRecord').disabled = true;
+            document.getElementById('btnStop').disabled = true;
+            document.getElementById('statusDot').classList.remove('connected');
+            document.getElementById('statusText').textContent = 'Desconectado';
+        }
+
+        function capturePhoto() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+
+            if (document.getElementById('timestampToggle').checked) {
+                ctx.font = '16px monospace';
+                ctx.fillStyle = 'rgba(255,255,255,0.7)';
+                const now = new Date().toLocaleString('pt-BR');
+                ctx.fillText(now, 10, canvas.height - 10);
+            }
+
+            const dataUrl = canvas.toDataURL('image/png');
+            addPhotoToGallery(dataUrl);
+
+            const flash = document.getElementById('flash');
+            flash.classList.add('active');
+            setTimeout(() => flash.classList.remove('active'), 300);
+        }
+
+        function addPhotoToGallery(dataUrl) {
+            const id = Date.now();
+            photos.push({ id, dataUrl });
+
+            const grid = document.getElementById('galleryGrid');
+            const item = document.createElement('div');
+            item.className = 'gallery-item';
+            item.id = `photo-${id}`;
+            item.innerHTML = `
+                <img src="${dataUrl}" alt="Captura">
+                <button class="delete-btn" onclick="deletePhoto(${id}, event)">×</button>
+            `;
+            item.onclick = (e) => {
+                if (e.target.classList.contains('delete-btn')) return;
+                openModal(dataUrl);
+            };
+            grid.prepend(item);
+        }
+
+        function deletePhoto(id, e) {
+            e.stopPropagation();
+            photos = photos.filter(p => p.id !== id);
+            document.getElementById(`photo-${id}`).remove();
+        }
+
+        function toggleRecording() {
+            if (isRecording) {
+                stopRecording();
+            } else {
+                startRecording();
+            }
+        }
+
+        function startRecording() {
+            if (!stream) return;
+
+            recordedChunks = [];
+            const options = { mimeType: 'video/webm;codecs=vp9' };
+
+            try {
+                mediaRecorder = new MediaRecorder(stream, options);
+            } catch {
+                mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+            }
+
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) recordedChunks.push(e.data);
+            };
+
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `microscopio_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.webm`;
+                a.click();
+                URL.revokeObjectURL(url);
+            };
+
+            mediaRecorder.start(100);
+            isRecording = true;
+
+            document.getElementById('btnRecord').innerHTML = `
+                <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+                Parar Gravação
+            `;
+            document.getElementById('btnRecord').classList.remove('btn-danger');
+            document.getElementById('btnRecord').classList.add('btn-secondary');
+            document.getElementById('recordingIndicator').classList.add('active');
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+            isRecording = false;
+
+            document.getElementById('btnRecord').innerHTML = `
+                <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                Gravar Vídeo
+            `;
+            document.getElementById('btnRecord').classList.add('btn-danger');
+            document.getElementById('btnRecord').classList.remove('btn-secondary');
+            document.getElementById('recordingIndicator').classList.remove('active');
+        }
+
+        function changeCamera() {
+            if (stream) {
+                stopCamera();
+                startCamera();
+            }
+        }
+
+        async function changeResolution() {
+            if (stream) {
+                stopCamera();
+                await startCamera();
+            }
+        }
+
+        function changeZoom(value) {
+            document.getElementById('zoomValue').textContent = parseFloat(value).toFixed(1) + 'x';
+            document.getElementById('video').style.transform = `scale(${value})`;
+        }
+
+        function toggleTimestamp() {
+            document.getElementById('timestamp').classList.toggle('visible');
+            if (document.getElementById('timestampToggle').checked) {
+                updateTimestamp();
+            }
+        }
+
+        function updateTimestamp() {
+            if (!document.getElementById('timestampToggle').checked) return;
+            document.getElementById('timestamp').textContent = new Date().toLocaleString('pt-BR');
+            requestAnimationFrame(() => setTimeout(updateTimestamp, 1000));
+        }
+
+        function openModal(src) {
+            currentModalSrc = src;
+            document.getElementById('modalImage').src = src;
+            document.getElementById('imageModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('imageModal').classList.remove('active');
+        }
+
+        function downloadModalImage() {
+            const a = document.createElement('a');
+            a.href = currentModalSrc;
+            a.download = `microscopio_${Date.now()}.png`;
+            a.click();
+        }
+
+        document.getElementById('imageModal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) closeModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+            if (e.key === ' ' && stream && !isRecording) {
+                e.preventDefault();
+                capturePhoto();
+            }
+        });
+
+        enumerateCameras();
+    </script>
+</body>
+</html>
